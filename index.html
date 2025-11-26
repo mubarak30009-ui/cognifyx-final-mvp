@@ -1,0 +1,1971 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CognifyX - نظام الكشف الأمني المتقدم</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/leaflet-heat@0.2.0/dist/leaflet-heat.js"></script> 
+    <script src="/socket.io/socket.io.js"></script>
+    
+    <style>
+        /* المتغيّرات الأساسية للتصميم الاحترافي */
+        :root {
+            --primary-color: #007bff; 
+            --secondary-color: #6c757d; 
+            --background-dark: #121212; 
+            --panel-background: #1e1e1e; 
+            --card-background: #2a2a2a; 
+            --text-light: #e0e0e0; 
+            --text-muted: #888; 
+            --border-color-subtle: #333; 
+            
+            --alert-high: #dc3545; 
+            --alert-medium: #ffc107; 
+            --alert-low: #28a745; 
+            --geo-fence-color: #8b0000; /* لون جديد للسياج الجغرافي */
+        }
+
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: var(--background-dark);
+            color: var(--text-light);
+            direction: rtl;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            font-size: 14px;
+        }
+
+        .dashboard-container {
+            background-color: var(--panel-background);
+            border-radius: 10px;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.5);
+            width: 98%;
+            max-width: 1600px;
+            margin-top: 25px;
+            padding: 20px;
+            display: grid;
+            grid-template-columns: 280px 1fr;
+            gap: 20px;
+            transition: box-shadow 0.5s ease-in-out; 
+        }
+        
+        /* الميزة 6: فئات الإضاءة التفاعلية */
+        .ambient-high {
+            box-shadow: 0 0 40px 10px rgba(220, 53, 69, 0.5), 0 5px 20px rgba(0, 0, 0, 0.7); 
+        }
+        .ambient-medium {
+            box-shadow: 0 0 30px 5px rgba(255, 193, 7, 0.4), 0 5px 20px rgba(0, 0, 0, 0.6); 
+        }
+
+        /* الشريط الجانبي */
+        .sidebar { background-color: var(--card-background); border-radius: 8px; padding: 20px; grid-row: 1 / 3; }
+        .sidebar-logo { display: flex; align-items: center; margin-bottom: 35px; padding-bottom: 10px; border-bottom: 1px solid var(--border-color-subtle); }
+        .sidebar-logo img { width: 45px; height: 45px; margin-left: 12px; }
+        .sidebar-logo span { font-size: 1.6em; font-weight: 700; color: var(--primary-color); }
+        .sidebar h3 { font-size: 1.0em; color: var(--text-muted); margin-top: 25px; margin-bottom: 15px; border-bottom: 1px solid var(--border-color-subtle); padding-bottom: 8px; font-weight: 600; }
+        .filter-section div { display: flex; align-items: center; margin-bottom: 8px; cursor: pointer; padding: 10px 12px; border-radius: 6px; transition: background-color 0.2s, color 0.2s; font-size: 0.95em; }
+        .filter-section div:hover { background-color: rgba(0, 123, 255, 0.1); color: var(--primary-color); }
+        .filter-section div.active { background-color: var(--primary-color); color: white; box-shadow: 0 2px 8px rgba(0, 123, 255, 0.3); }
+        .filter-section .icon { width: 22px; height: 22px; border-radius: 50%; margin-left: 12px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 0.8em; color: white; }
+        .filter-section .icon.red { background-color: var(--alert-high); }
+        .filter-section .icon.orange { background-color: var(--alert-medium); }
+        .filter-section .icon.green { background-color: var(--alert-low); }
+
+        /* -- تصميم لوحة حالة الذكاء الاصطناعي/أمان الشبكة -- */
+        .ai-status-panel {
+            padding: 10px;
+            border: 1px solid var(--border-color-subtle);
+            border-radius: 8px;
+            background-color: #161616; 
+            margin-bottom: 15px;
+        }
+
+        .status-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            font-size: 0.9em;
+        }
+
+        .status-item i {
+            color: var(--primary-color);
+            margin-left: 8px;
+        }
+
+        .status-ok {
+            color: var(--alert-low); 
+            font-weight: 700;
+        }
+
+        /* -- تنسيقات لوحة تحليل الاتجاهات -- */
+        .trends-panel {
+            padding: 10px;
+            border: 1px solid var(--border-color-subtle);
+            border-radius: 8px;
+            background-color: #161616;
+            margin-bottom: 15px;
+        }
+        .trend-item {
+            padding: 8px 0;
+            border-bottom: 1px dashed var(--border-color-subtle);
+        }
+        .trend-item:last-child {
+            border-bottom: none;
+        }
+        .trend-label {
+            font-size: 0.85em;
+            color: var(--text-muted);
+            display: block;
+            margin-bottom: 3px;
+        }
+        .trend-value {
+            font-size: 1.0em;
+            font-weight: 700;
+            color: var(--alert-high); 
+        }
+        
+        /* الميزة 10: تنسيق قائمة المهام */
+        .tasks-panel {
+            background-color: #242424 !important;
+            border-color: var(--alert-medium) !important;
+        }
+        
+        /* الميزة 12: تنسيق AI Co-Pilot */
+         .ai-copilot-panel {
+            background-color: #1c1c1c !important;
+            border: 1px solid var(--primary-color);
+         }
+         
+         /* الميزة 22: تنسيق طبقات الخريطة */
+         .map-layer-control label {
+             display: flex;
+             align-items: center;
+             margin-bottom: 8px;
+             font-size: 0.9em;
+             cursor: pointer;
+         }
+         .map-layer-control input[type="checkbox"] {
+             margin-left: 10px;
+             width: 16px;
+             height: 16px;
+             cursor: pointer;
+         }
+         /* الميزة 23: تنسيق أداة الأوامر */
+         #remote-command-panel {
+             display: flex;
+             flex-direction: column;
+             gap: 10px;
+         }
+         #remote-command-panel select, #remote-command-panel input {
+             padding: 8px;
+             border: 1px solid var(--border-color-subtle);
+             border-radius: 4px;
+             background-color: var(--background-dark);
+             color: var(--text-light);
+             font-family: 'Cairo', sans-serif;
+             font-size: 0.9em;
+         }
+         /* الميزة 24: جودة الاتصال */
+         .data-link-status {
+             background-color: #1c1c1c;
+             border: 1px solid var(--alert-low);
+         }
+
+
+        /* المحتوى الرئيسي */
+        .main-content { display: grid; grid-template-rows: auto 1fr; gap: 20px; }
+        .header-bar { display: flex; justify-content: space-between; align-items: center; padding-bottom: 15px; border-bottom: 1px solid var(--border-color-subtle); }
+        .header-title { font-size: 1.8em; font-weight: 700; color: var(--text-light); }
+        .header-search { display: flex; align-items: center; background-color: var(--card-background); border-radius: 25px; padding: 6px 18px; margin-right: auto; margin-left: 20px; border: 1px solid var(--border-color-subtle); }
+        .header-search input { background: none; border: none; color: var(--text-light); padding: 5px; outline: none; margin-left: 10px; width: 250px; font-size: 0.95em; }
+        .header-search input::placeholder { color: var(--text-muted); }
+        .header-search .fa-search { color: var(--text-muted); }
+        .status-button { background-color: var(--alert-low); color: white; padding: 8px 22px; border-radius: 25px; font-weight: 600; display: flex; align-items: center; margin-left: 10px; box-shadow: 0 2px 8px rgba(40, 167, 69, 0.3); }
+        .status-button .fa-bolt { margin-left: 10px; font-size: 1.1em; }
+
+        /* شبكة المحتوى */
+        .content-grid { 
+            display: grid; 
+            grid-template-rows: auto auto 1fr; 
+            gap: 20px; 
+            /* التعديل لعمودين أسفل الخريطة */
+            grid-template-columns: 1.5fr 1fr; /* 60% للسجل و 40% للسياق البصري */
+        }
+
+        /* -- لوحة ملخص العدادات -- */
+        .summary-panel {
+            grid-column: 1 / -1; 
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+        }
+
+        .stat-card {
+            background-color: #2e3b4a; 
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-right: 4px solid var(--primary-color);
+            transition: transform 0.3s;
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 15px rgba(0, 0, 0, 0.5);
+        }
+
+        .stat-card .value {
+            font-size: 2.2em;
+            font-weight: 700;
+            color: white;
+        }
+
+        .stat-card .label {
+            font-size: 1.0em;
+            color: var(--text-light);
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+        
+        .stat-card i.fas {
+            font-size: 2.5em;
+            color: rgba(0, 123, 255, 0.5); 
+        }
+        
+        /* الميزة 7: تنسيقات المخطط المصغر */
+        .sparkline-container {
+            width: 80px;
+            height: 35px;
+            margin-right: 15px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 4px;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: space-around;
+            color: var(--text-light);
+            font-size: 0.85em;
+            font-weight: 700;
+            padding: 0 5px;
+        }
+
+
+        /* قسم الخريطة */
+        #map-container {
+            background-color: var(--card-background);
+            border-radius: 8px;
+            overflow: hidden;
+            padding: 15px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            grid-column: 1 / -1; 
+        }
+        #map-container h3 {
+             font-size: 1.15em;
+             color: var(--text-light);
+             font-weight: 600;
+        }
+        #map {
+            height: 400px; 
+            width: 100%;
+            border-radius: 6px;
+            border: 1px solid var(--border-color-subtle);
+            z-index: 1; 
+        }
+        .leaflet-control-attribution {
+            display: none !important; 
+        }
+
+
+        /* سجل البلاغات & سجل التدقيق */
+        .alerts-log { 
+            background-color: var(--card-background); 
+            border-radius: 8px; 
+            padding: 20px; 
+            overflow-y: auto; 
+            max-height: 550px; 
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            grid-column: 1 / 2; /* الميزة 11: العمود الأول */
+        }
+        .alerts-log h3 { font-size: 1.15em; color: var(--text-light); margin-bottom: 15px; border-bottom: 1px solid var(--border-color-subtle); padding-bottom: 8px; font-weight: 600; }
+        .alerts-table { 
+            width: 100%; 
+            border-collapse: collapse; 
+            text-align: right; 
+            table-layout: fixed; 
+        }
+        .alerts-table th, .alerts-table td { padding: 12px 10px; border-bottom: 1px solid var(--border-color-subtle); font-size: 0.9em; }
+        .alerts-table th { color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+        .alerts-table td { color: var(--text-light); }
+        .alerts-table tr:hover { background-color: #3a3a3a; }
+        .alert-type-tag { padding: 6px 12px; border-radius: 20px; font-size: 0.8em; font-weight: 700; color: white; display: inline-block; text-align: center; min-width: 80px; }
+        .alert-type-tag.high { background-color: var(--alert-high); }
+        .alert-type-tag.medium { background-color: var(--alert-medium); color: #333; } 
+        .alert-type-tag.low { background-color: var(--alert-low); }
+        .location-link { color: var(--primary-color); text-decoration: none; cursor: pointer; transition: color 0.2s; }
+        .location-link:hover { text-decoration: underline; color: #5dade2; }
+        .license-plate { font-weight: bold; color: #f3d19c; } 
+
+
+        /* -- تفاعل الوميض لصف الجدول -- */
+        @keyframes flash-new-alert {
+            0% { background-color: rgba(220, 53, 69, 0.4); } 
+            100% { background-color: var(--card-background); } 
+        }
+
+        .new-alert-flash {
+            animation: flash-new-alert 1.5s ease-out 1; 
+        }
+
+        /* -- حاوية الإشعارات المنبثقة (Toast Notifications) -- */
+        #toast-container {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column-reverse;
+            pointer-events: none; 
+        }
+
+        .toast {
+            background-color: var(--alert-high);
+            color: white;
+            padding: 15px 20px;
+            border-radius: 8px;
+            margin-top: 10px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
+            opacity: 0;
+            transition: opacity 0.5s, transform 0.5s;
+            transform: translateX(-100%); 
+            min-width: 280px;
+            font-family: 'Cairo', sans-serif;
+            pointer-events: auto; 
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translateX(0);
+        }
+
+        /* -- تصميم زر الإجراءات -- */
+        .action-button {
+            padding: 6px 10px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: background-color 0.2s;
+            font-size: 0.85em;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            white-space: nowrap; 
+        }
+
+        .action-button.high-action {
+            background-color: var(--alert-high);
+            color: white;
+            margin-right: 5px; 
+        }
+
+        .action-button.high-action:hover {
+            background-color: #c82333; 
+        }
+
+        .action-button i {
+            margin-right: 5px;
+        }
+
+        /* -- تنسيقات حالة البلاغات الجديدة -- */
+        .status-tag {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.8em;
+            font-weight: 600;
+            display: inline-block;
+            min-width: 90px;
+            text-align: center;
+        }
+
+        .status-pending {
+            background-color: var(--alert-medium); 
+            color: #333;
+        }
+
+        .status-resolved {
+            background-color: var(--alert-low); 
+            color: white;
+        }
+
+        /* تنسيق زر المراجعة */
+        .action-button.action-review {
+            background-color: var(--secondary-color);
+            color: white;
+            margin-left: 5px;
+        }
+
+        .action-button.action-review:hover {
+            background-color: #5a6268;
+        }
+        
+        /* إخفاء نقاط Leaflet العادية ما لم يتم تنشيطها مؤقتاً */
+        .heatmap-mode .custom-div-icon {
+            display: none; 
+        }
+        
+        /* الميزة 11: النافذة البصرية */
+        .visual-context-panel {
+            background-color: var(--card-background);
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            grid-column: 2 / 3; /* العمود الثاني */
+        }
+        .visual-context-panel h3 {
+             font-size: 1.15em;
+             color: var(--text-light);
+             margin-bottom: 15px;
+             border-bottom: 1px solid var(--border-color-subtle);
+             padding-bottom: 8px;
+             font-weight: 600;
+        }
+        .context-placeholder {
+            height: 380px; 
+            background-color: #333;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            color: var(--text-muted);
+            font-size: 1.1em;
+            text-align: center;
+        }
+        
+        /* تنسيق زر عرض السجل (ميزة 16) */
+        .action-button.history-btn {
+            background-color: #3f51b5;
+            color: white;
+            margin-top: 5px;
+            display: block;
+            width: 100%;
+        }
+
+    </style>
+</head>
+<body>
+    
+    <div id="toast-container"></div> 
+    
+    <div class="dashboard-container">
+        
+        <div class="sidebar">
+            <div class="sidebar-logo">
+                <img src="logo.png" alt="CognifyX Logo"> 
+                <span>CognifyX</span>
+            </div>
+            
+            <h3>معلومات الجلسة</h3>
+            <div class="ai-status-panel">
+                <div class="status-item">
+                    <i class="fas fa-user-circle"></i>
+                    <span>المستخدم:</span>
+                    <span style="font-weight: 700; color: var(--primary-color);">عمر الحربي</span>
+                </div>
+                <div class="status-item">
+                    <i class="fas fa-clock"></i>
+                    <span>الوقت الحالي:</span>
+                    <span id="current-time-display" class="status-ok">--:--</span>
+                </div>
+            </div>
+
+            <h3>جودة الاتصال (Data Link)</h3>
+            <div class="ai-status-panel data-link-status" id="data-link-panel">
+                 <div class="status-item">
+                    <i class="fas fa-signal"></i>
+                    <span>استقرار البث:</span>
+                    <span id="link-quality-text" class="status-ok">مستقر 100%</span>
+                </div>
+                <div class="status-item">
+                    <i class="fas fa-exchange-alt"></i>
+                    <span>الكمون (Latency):</span>
+                    <span id="latency-ms" class="status-ok">50ms</span>
+                </div>
+            </div>
+
+            <h3>تحليل الاتجاهات الأمنية</h3>
+            <div class="trends-panel">
+                <div class="trend-item">
+                    <span class="trend-label">التهديد الأكثر شيوعاً:</span>
+                    <span class="trend-value" id="top-threat">-</span>
+                </div>
+                <div class="trend-item">
+                    <span class="trend-label">أكثر الوحدات نشاطاً:</span>
+                    <span class="trend-value" id="top-unit">-</span>
+                </div>
+            </div>
+            
+            <button id="generate-report-btn" class="action-button action-review" style="width: 100%; margin-top: 10px; background-color: #3f51b5; color: white;">
+                <i class="fas fa-file-pdf"></i> إنشاء تقرير العمليات الفوري
+            </button>
+
+            <h3>تحكم و أمان الشبكة</h3>
+            <div class="network-security-panel ai-status-panel">
+                <div class="status-item">
+                    <i class="fas fa-lock-open"></i>
+                    <span>حالة الجدار الناري (Firewall):</span>
+                    <span id="firewall-status" class="status-ok">مفعل</span>
+                </div>
+                <div class="status-item">
+                    <i class="fas fa-satellite-dish"></i>
+                    <span>الوحدات المعرضة للخطر:</span>
+                    <span id="vulnerable-units" style="color: var(--alert-high); font-weight: 700;">0</span>
+                </div>
+                <button id="isolate-all-btn" class="action-button high-action" style="width: 100%; margin-top: 15px;">
+                    <i class="fas fa-unlink"></i> عزل جميع الوحدات المشتبه بها
+                </button>
+            </div>
+            
+            <h3>حالة السياج الجغرافي (Geo-Fencing)</h3>
+            <div class="ai-status-panel" id="geo-fence-status-panel">
+                <div class="status-item">
+                    <i class="fas fa-map-marked-alt"></i>
+                    <span>المناطق المحظورة:</span>
+                    <span id="restricted-zones-count" class="status-ok">1</span>
+                </div>
+                <div class="status-item">
+                    <i class="fas fa-exclamation-circle"></i>
+                    <span>حالات الاختراق النشطة:</span>
+                    <span id="breach-count" style="color: var(--alert-low); font-weight: 700;">0</span>
+                </div>
+            </div>
+            
+            <h3>صحة موارد النظام (Resource Health)</h3>
+            <div class="ai-status-panel" id="system-health-panel">
+                <div class="status-item">
+                    <i class="fas fa-microchip"></i>
+                    <span>استخدام المعالج (CPU):</span>
+                    <span id="cpu-load" class="status-ok">0%</span>
+                </div>
+                <div class="status-item">
+                    <i class="fas fa-memory"></i>
+                    <span>الذاكرة (RAM):</span>
+                    <span id="ram-load" class="status-ok">0%</span>
+                </div>
+                <div class="status-item">
+                    <i class="fas fa-network-wired"></i>
+                    <span>حركة الشبكة (NET):</span>
+                    <span id="net-load" class="status-ok">0 Mb/s</span>
+                </div>
+            </div>
+
+            <h3>سلامة البيانات والنسخ الاحتياطي</h3>
+            <div class="ai-status-panel" id="backup-status-panel">
+                <div class="status-item">
+                    <i class="fas fa-save"></i>
+                    <span>آخر نسخ احتياطي:</span>
+                    <span id="last-backup-time" class="status-ok">منذ 5 دقائق</span>
+                </div>
+                <div class="status-item">
+                    <i class="fas fa-database"></i>
+                    <span>تحقق السلامة (Integrity):</span>
+                    <span id="integrity-check" style="color: var(--alert-low); font-weight: 700;">سليم 100%</span>
+                </div>
+            </div>
+
+
+            
+            <h3>مساعد الذكاء الاصطناعي (AI Co-Pilot)</h3>
+            <div class="ai-copilot-panel ai-status-panel" style="border-color: var(--primary-color);">
+                <div id="copilot-analysis" style="font-size: 0.9em;">
+                    <i class="fas fa-microchip" style="color: var(--primary-color); margin-left: 8px;"></i>
+                    <span>بانتظار بلاغ عالي الخطورة لتقديم تحليل فوري...</span>
+                </div>
+                <div id="copilot-recommendation" style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--border-color-subtle);">
+                    <i class="fas fa-clipboard-list" style="color: var(--alert-medium); margin-left: 8px;"></i>
+                    <span style="font-weight: bold; color: var(--text-light);">الإجراء الموصى به:</span>
+                    <p id="copilot-action" style="margin: 5px 0 0; font-size: 0.85em; color: var(--text-muted);"></p>
+                </div>
+            </div>
+
+
+            <h3>الفلاتر الرئيسية</h3>
+            <div class="filter-section">
+                <div class="filter-item active" data-filter="all"><span class="icon fas fa-globe"></span><span>كل البلاغات</span></div>
+                <div class="filter-item" data-filter="High"><span class="icon red fas fa-exclamation-triangle"></span><span>مخدرات / متفجرات</span></div>
+                <div class="filter-item" data-filter="Medium"><span class="icon orange fas fa-flask"></span><span>مواد خطرة</span></div>
+                <div class="filter-item" data-filter="Low"><span class="icon green fas fa-walking"></span><span>مراقبة / حركة مشبوهة</span></div>
+            </div>
+            
+            <h3>طبقات الخريطة المخصصة</h3>
+            <div class="ai-status-panel map-layer-control">
+                <label>
+                    <input type="checkbox" id="toggle-heatmap" checked>
+                    <i class="fas fa-fire-alt" style="color: #ff8800;"></i>
+                    <span>الخريطة الحرارية (Heatmap)</span>
+                </label>
+                <label>
+                    <input type="checkbox" id="toggle-unitmarkers" checked>
+                    <i class="fas fa-truck-moving" style="color: #007bff;"></i>
+                    <span>مواقع الوحدات الميدانية</span>
+                </label>
+                <label>
+                    <input type="checkbox" id="toggle-geofence" checked>
+                    <i class="fas fa-map-marker-alt" style="color: var(--geo-fence-color);"></i>
+                    <span>السياج الجغرافي المحظور</span>
+                </label>
+            </div>
+
+
+            <h3>حالة النظام المتقدم</h3>
+            <div class="ai-status-panel">
+                <div class="status-item">
+                    <i class="fas fa-brain"></i>
+                    <span>وحدة AI على الحافة:</span>
+                    <span id="ai-status-text" class="status-ok">تشغيل مستقر</span>
+                </div>
+                <div class="status-item">
+                    <i class="fas fa-microchip"></i>
+                    <span>توافق البيانات:</span>
+                    <span id="data-compliance-text" class="status-ok">مُشفّر وآمن</span>
+                </div>
+            </div>
+
+            <h3>سجل تدقيق الإجراءات (Audit)</h3>
+            <div class="alerts-log" style="max-height: 250px; padding: 10px; margin-bottom: 0;">
+                <table class="alerts-table" style="font-size: 0.8em; table-layout: auto;">
+                    <thead>
+                        <tr>
+                            <th style="width: 40%;">الوقت</th>
+                            <th style="width: 60%;">الإجراء</th>
+                        </tr>
+                    </thead>
+                    <tbody id="audit-log-tbody">
+                    </tbody>
+                </table>
+            </div>
+            
+            <h3>قائمة مهام الاستجابة العاجلة</h3>
+            <div class="tasks-panel ai-status-panel" style="background-color: #242424; border-color: var(--alert-medium);">
+                <ul id="incident-task-list" style="list-style: none; padding: 0; margin: 0;">
+                    </ul>
+                <div id="no-tasks-message" style="color: var(--text-muted); text-align: center; padding: 10px;">لا توجد مهام نشطة.</div>
+            </div>
+            
+            <h3>سجل الأوامر المباشرة (C2)</h3>
+            <div class="alerts-log" style="max-height: 250px; padding: 10px; margin-bottom: 0;">
+                <table class="alerts-table" style="font-size: 0.8em; table-layout: auto;">
+                    <thead>
+                        <tr>
+                            <th style="width: 30%;">الوحدة</th>
+                            <th style="width: 70%;">الأمر</th>
+                        </tr>
+                    </thead>
+                    <tbody id="command-log-tbody">
+                        </tbody>
+                </table>
+            </div>
+            
+            <h3>أداة الأمر عن بُعد (Live Command)</h3>
+            <div class="ai-status-panel" id="remote-command-panel">
+                <select id="remote-unit-select">
+                    <option value="">اختر الوحدة (CX-Unit-X)</option>
+                    <option value="CX-Unit-001">CX-Unit-001</option>
+                    <option value="CX-Unit-005">CX-Unit-005</option>
+                    <option option value="CX-Unit-008">CX-Unit-008</option>
+                </select>
+                <input type="text" id="remote-command-input" placeholder="أدخل الأمر (مثال: طلب موقع عاجل)">
+                <button id="send-remote-command-btn" class="action-button action-review" style="background-color: var(--primary-color);">
+                    <i class="fas fa-terminal"></i> إرسال الأمر للوحدة
+                </button>
+            </div>
+            
+        </div>
+
+        <div class="main-content">
+            <div class="header-bar">
+                <div class="header-title">نظام الكشف الأمني المتنقل - لوحة القيادة</div>
+                <div class="header-search">
+                    <i class="fas fa-search"></i>
+                    <input type="text" placeholder="ابحث عن المواقع، الوحدات، أو التنبيهات...">
+                </div>
+                <div class="status-button">
+                    <i class="fas fa-lock" style="margin-left: 5px;"></i>
+                    <i class="fas fa-bolt"></i>
+                    متصل وآمن
+                </div>
+            </div>
+
+            <div class="content-grid">
+                
+                <div class="summary-panel">
+                    <div class="stat-card">
+                        <div style="flex-grow: 1;">
+                            <div class="label">إجمالي التنبيهات</div>
+                            <div class="value" id="total-alerts-count">0</div>
+                        </div>
+                        <div id="total-alerts-sparkline" class="sparkline-container"></div>
+                        <i class="fas fa-shield-alt"></i>
+                    </div>
+                    
+                    <div class="stat-card" style="border-right-color: var(--alert-high);">
+                        <div style="flex-grow: 1;">
+                            <div class="label">تنبيهات نشطة حالياً</div>
+                            <div class="value" id="active-alerts-count">0</div>
+                        </div>
+                        <div id="active-alerts-sparkline" class="sparkline-container"></div>
+                        <i class="fas fa-bell"></i>
+                    </div>
+
+                    <div class="stat-card" style="border-right-color: var(--alert-low);">
+                        <div style="flex-grow: 1;">
+                            <div class="label">متوسط ثقة الكشف (AI)</div>
+                            <div class="value" id="avg-confidence-score">0%</div>
+                        </div>
+                        <div id="avg-confidence-sparkline" class="sparkline-container"></div>
+                        <i class="fas fa-chart-line"></i>
+                    </div>
+                </div>
+
+                <div id="map-container">
+                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color-subtle); padding-bottom: 8px; margin-bottom: 12px;">
+                        <h3>التحديد الجغرافي المباشر للتنبيهات وتتبع الوحدات</h3>
+                        <div style="display: flex; align-items: center; font-size: 0.9em;">
+                            
+                            <div style="margin-left: 20px;">
+                                <label for="confidence-filter" style="margin-right: 5px; color: var(--text-muted); white-space: nowrap;">ثقة AI > <span id="confidence-value">70</span>%:</label>
+                                <input type="range" id="confidence-filter" min="0" max="100" step="5" value="70" style="width: 100px;">
+                            </div>
+                            
+                            <label for="heatmap-opacity" style="margin-left: 10px; color: var(--text-muted);">شفافية الحرارة:</label>
+                            <input type="range" id="heatmap-opacity" min="0.1" max="1.0" step="0.1" value="0.8" style="width: 100px; margin-left: 15px;">
+                            
+                            <button id="intelligence-mode-btn" class="action-button action-review" style="margin-right: 15px;">
+                                <i class="fas fa-crosshairs"></i> وضع الاستخبارات 
+                            </button>
+                            
+                             <button id="clear-tracking-btn" class="action-button high-action" style="margin-right: 15px; background-color: #5a6268;">
+                                <i class="fas fa-eraser"></i> مسح سجل التتبع
+                            </button>
+                            
+                        </div>
+                    </div>
+                    <div id="map"></div>
+                </div>
+
+                <div class="alerts-log">
+                    <h3>سجل البلاغات المباشر</h3>
+                    <table class="alerts-table">
+                        <thead>
+                            <tr>
+                                <th>الوقت</th>
+                                <th>الوحدة</th>
+                                <th>النوع</th>
+                                <th>الثقة</th>
+                                <th>المركبة</th>
+                                <th>الموقع</th>
+                                <th>الحالة</th> 
+                                <th>الإجراءات</th> 
+                            </tr>
+                        </thead>
+                        <tbody id="alerts-tbody">
+                        </tbody>
+                    </table>
+                </div>
+                
+                <div class="visual-context-panel">
+                    <h3>التوثيق البصري والسياق المرجعي</h3>
+                    <div id="visual-context" class="context-placeholder">
+                        <i class="fas fa-camera-retro" style="font-size: 2.5em; margin-bottom: 10px;"></i>
+                        <span>انقر على بلاغ عالٍ أو متوسط لعرض البيانات المرئية هنا.</span>
+                    </div>
+                </div>
+                
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        const RIYADH_CENTER = [24.7136, 46.6753]; 
+        const RESTRICTED_ZONE_COORDS = [
+            [24.7200, 46.6850],
+            [24.7200, 46.6750],
+            [24.7100, 46.6750],
+            [24.7100, 46.6850]
+        ];
+        
+        let map = null; 
+        let markers = []; 
+        let unitMarkers = {}; 
+        let heatmapLayer = null; 
+        let restrictedZoneLayer = null; 
+        let trackingHistoryLayers = []; 
+        let unitHistory = {}; 
+
+        const socket = io();
+        const alertsTbody = document.getElementById('alerts-tbody');
+        const filterItems = document.querySelectorAll('.filter-item'); 
+        const toastContainer = document.getElementById('toast-container');
+        let allAlerts = []; 
+
+        const totalAlertsCount = document.getElementById('total-alerts-count');
+        const activeAlertsCount = document.getElementById('active-alerts-count');
+        const avgConfidenceScore = document.getElementById('avg-confidence-score');
+        
+        // العناصر الجديدة للميزات
+        const dashboardContainer = document.querySelector('.dashboard-container');
+        const isolateAllBtn = document.getElementById('isolate-all-btn');
+        const vulnerableUnits = document.getElementById('vulnerable-units');
+        const firewallStatus = document.getElementById('firewall-status');
+        const auditLogTbody = document.getElementById('audit-log-tbody');
+        const heatmapOpacitySlider = document.getElementById('heatmap-opacity');
+        const intelligenceModeBtn = document.getElementById('intelligence-mode-btn');
+        const incidentTaskList = document.getElementById('incident-task-list');
+        const noTasksMessage = document.getElementById('no-tasks-message');
+        const visualContextDiv = document.getElementById('visual-context');
+        const copilotAnalysis = document.getElementById('copilot-analysis'); 
+        const copilotRecommendation = document.getElementById('copilot-recommendation'); 
+        const copilotAction = document.getElementById('copilot-action'); 
+        const generateReportBtn = document.getElementById('generate-report-btn'); 
+        const commandLogTbody = document.getElementById('command-log-tbody'); 
+        const currentTimeDisplay = document.getElementById('current-time-display'); 
+        const breachCount = document.getElementById('breach-count'); 
+        const clearTrackingBtn = document.getElementById('clear-tracking-btn'); 
+        
+        // الميزات 19 و 20
+        const cpuLoad = document.getElementById('cpu-load');
+        const ramLoad = document.getElementById('ram-load');
+        const netLoad = document.getElementById('net-load');
+        const confidenceFilterSlider = document.getElementById('confidence-filter'); 
+        const confidenceValueDisplay = document.getElementById('confidence-value'); 
+        const lastBackupTime = document.getElementById('last-backup-time');
+        
+        // الميزات 22، 23، 24
+        const toggleHeatmap = document.getElementById('toggle-heatmap');
+        const toggleUnitMarkers = document.getElementById('toggle-unitmarkers');
+        const toggleGeoFence = document.getElementById('toggle-geofence');
+        const remoteUnitSelect = document.getElementById('remote-unit-select');
+        const remoteCommandInput = document.getElementById('remote-command-input');
+        const sendRemoteCommandBtn = document.getElementById('send-remote-command-btn');
+        const linkQualityText = document.getElementById('link-quality-text');
+        const latencyMs = document.getElementById('latency-ms');
+        
+        let isIntelligenceModeActive = false;
+        let activeIntelligenceCircle = null; 
+        let activeHighAlertTasks = []; 
+        let activeBreachCount = 0; 
+
+
+        // ==========================================================
+        // وظائف العدادات والمساعدات والميزات الجديدة
+        // ==========================================================
+        
+        // الميزة 18: دالة عرض الوقت المباشر
+        function updateTime() {
+            const now = new Date();
+            currentTimeDisplay.textContent = now.toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        }
+        setInterval(updateTime, 1000); 
+        
+        // الميزة 19 و 21: دالة محاكاة وتحديث صحة النظام وسلامة البيانات
+        function updateSystemHealth() {
+            // محاكاة الأحمال (الميزة 19)
+            const cpu = (Math.random() * 20 + 30).toFixed(1); // 30% - 50%
+            const ram = (Math.random() * 15 + 60).toFixed(1); // 60% - 75%
+            const net = (Math.random() * 5 + 1.5).toFixed(2); // 1.5 - 6.5 Mb/s
+
+            cpuLoad.textContent = `${cpu}%`;
+            cpuLoad.style.color = cpu > 80 ? 'var(--alert-high)' : (cpu > 60 ? 'var(--alert-medium)' : 'var(--alert-low)');
+
+            ramLoad.textContent = `${ram}%`;
+            ramLoad.style.color = ram > 90 ? 'var(--alert-high)' : (ram > 75 ? 'var(--alert-medium)' : 'var(--alert-low)');
+
+            netLoad.textContent = `${net} Mb/s`;
+            netLoad.style.color = net > 5 ? 'var(--alert-medium)' : 'var(--alert-low)';
+            
+            // تحديث حالة النسخ الاحتياطي (الميزة 21)
+            lastBackupTime.textContent = `منذ ${Math.floor(Math.random() * 15) + 1} دقائق`;
+            
+            // تغيير حالة سلامة البيانات بشكل وهمي (نادرًا)
+            if (Math.random() < 0.05) { 
+                document.getElementById('integrity-check').textContent = 'تحذير (95%)';
+                document.getElementById('integrity-check').style.color = 'var(--alert-medium)';
+            } else {
+                 document.getElementById('integrity-check').textContent = 'سليم 100%';
+                 document.getElementById('integrity-check').style.color = 'var(--alert-low)';
+            }
+        }
+        setInterval(updateSystemHealth, 5000); // تشغيل تحديث صحة النظام كل 5 ثوانٍ
+        
+        // الميزة 24: دالة تحديث جودة اتصال البيانات
+        function updateDataLinkQuality() {
+             const quality = Math.floor(Math.random() * 30 + 70); // 70% - 100%
+             const latency = Math.floor(Math.random() * 100 + 30); // 30ms - 130ms
+
+             linkQualityText.textContent = `مستقر ${quality}%`;
+             latencyMs.textContent = `${latency}ms`;
+             
+             let color = 'var(--alert-low)';
+             if (quality < 80 || latency > 100) {
+                 color = 'var(--alert-medium)';
+                 if (quality < 70 || latency > 150) {
+                     color = 'var(--alert-high)';
+                 }
+             }
+
+             linkQualityText.style.color = color;
+             latencyMs.style.color = color;
+             document.getElementById('data-link-panel').style.borderColor = color;
+        }
+        setInterval(updateDataLinkQuality, 3000); // تحديث كل 3 ثوانٍ
+
+        function loadAlertsFromStorage() {
+            try {
+                const storedAlerts = localStorage.getItem('cognifyx_alerts');
+                if (storedAlerts) {
+                    allAlerts = JSON.parse(storedAlerts).map(alert => ({...alert, isResolved: alert.isResolved || false}));
+                    filterAlerts(document.querySelector('.filter-item.active').dataset.filter);
+                }
+            } catch (e) {
+                console.error("Could not load alerts from storage:", e);
+                allAlerts = [];
+            }
+        }
+
+        function saveAlertsToStorage() {
+            try {
+                const alertsToSave = allAlerts.slice(0, 50); 
+                localStorage.setItem('cognifyx_alerts', JSON.stringify(alertsToSave));
+            } catch (e) {
+                console.error("Could not save alerts to storage:", e);
+            }
+        }
+        
+        // الميزة 5: سجل تدقيق الإجراءات 
+        function logAuditAction(actionDescription) {
+            const now = new Date();
+            const timestamp = now.toLocaleTimeString('ar-SA');
+            
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td>${timestamp}</td>
+                <td style="color: var(--primary-color); font-weight: 600;">${actionDescription}</td>
+            `;
+            
+            auditLogTbody.prepend(row);
+            
+            if (auditLogTbody.children.length > 10) {
+                auditLogTbody.removeChild(auditLogTbody.lastElementChild);
+            }
+        }
+        
+        // الميزة 14: سجل الأوامر المباشرة (C2)
+        function logCommand(unitId, commandDescription) {
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td style="color: var(--primary-color); font-weight: 700;">${unitId}</td>
+                <td style="color: var(--text-light);">${commandDescription}</td>
+            `;
+            
+            commandLogTbody.prepend(row);
+            
+            if (commandLogTbody.children.length > 10) {
+                commandLogTbody.removeChild(commandLogTbody.lastElementChild);
+            }
+        }
+        
+        // الميزة 6: تحديث الإضاءة التفاعلية
+        function updateAmbientLighting(severity) {
+            dashboardContainer.classList.remove('ambient-high', 'ambient-medium');
+
+            if (severity === 'High') {
+                dashboardContainer.classList.add('ambient-high');
+                setTimeout(() => {
+                    dashboardContainer.classList.remove('ambient-high');
+                }, 15000); 
+            } else if (severity === 'Medium') {
+                dashboardContainer.classList.add('ambient-medium');
+                setTimeout(() => {
+                    dashboardContainer.classList.remove('ambient-medium');
+                }, 10000); 
+            }
+        }
+
+        // الميزة 7: تحديث المخطط المصغر
+        function updateSparkline(elementId, isTrendingUp) {
+            const container = document.getElementById(elementId);
+            if (!container) return;
+
+            container.innerHTML = ''; 
+            
+            const trendIcon = document.createElement('i');
+            const trendText = document.createElement('span');
+            trendText.style.marginRight = '5px'; 
+
+            if (isTrendingUp) {
+                trendIcon.className = 'fas fa-arrow-up';
+                trendIcon.style.color = 'var(--alert-low)'; // أخضر
+                trendText.textContent = '+5%';
+            } else {
+                trendIcon.className = 'fas fa-arrow-down';
+                trendIcon.style.color = 'var(--alert-high)'; // أحمر
+                trendText.textContent = '-2%';
+            }
+            
+            container.appendChild(trendIcon);
+            container.appendChild(trendText);
+        }
+
+        // الميزة 4: تحديث أمان الشبكة
+        function updateNetworkSecurity() {
+            const highAlertUnits = new Set(allAlerts
+                .filter(alert => alert.severity === 'High' && !alert.isResolved) 
+                .map(alert => alert.unitId));
+            
+            vulnerableUnits.textContent = highAlertUnits.size;
+            
+            if (highAlertUnits.size > 0) {
+                 firewallStatus.textContent = 'تحقق!';
+                 firewallStatus.style.color = 'var(--alert-high)';
+            } else {
+                 firewallStatus.textContent = 'مفعل';
+                 firewallStatus.style.color = 'var(--alert-low)';
+            }
+        }
+        
+        // الميزة 10: تحديث قائمة المهام
+        function updateIncidentTasks() {
+            incidentTaskList.innerHTML = '';
+            
+            activeHighAlertTasks = allAlerts.filter(alert => alert.severity === 'High' && !alert.isResolved);
+            
+            if (activeHighAlertTasks.length === 0) {
+                noTasksMessage.style.display = 'block';
+                return;
+            }
+            
+            noTasksMessage.style.display = 'none';
+
+            activeHighAlertTasks.slice(0, 5).forEach((alert, index) => {
+                const listItem = document.createElement('li');
+                
+                listItem.style.padding = '8px 0';
+                listItem.style.borderBottom = '1px dashed var(--border-color-subtle)';
+                listItem.style.display = 'flex';
+                listItem.style.justifyContent = 'space-between';
+                listItem.style.alignItems = 'center';
+                
+                listItem.innerHTML = `
+                    <span style="font-size: 0.9em;">
+                        <i class="fas fa-exclamation-circle" style="color: var(--alert-high); margin-left: 8px;"></i>
+                        <strong>مهمة #${index + 1}:</strong> ${alert.substanceName} من ${alert.unitId}
+                    </span>
+                    <button class="action-button action-review" style="padding: 4px 8px;" onclick="closeIncidentTask('${alert.unitId}', '${alert.licensePlate}', this)">إغلاق</button>
+                `;
+                incidentTaskList.appendChild(listItem);
+            });
+        }
+        
+        // الميزة 10: وظيفة إغلاق المهمة (متاحة عالمياً)
+        window.closeIncidentTask = function(unitId, licensePlate, buttonElement) {
+            const alertIndex = allAlerts.findIndex(a => 
+                a.unitId === unitId && 
+                a.licensePlate === licensePlate && 
+                a.severity === 'High' && 
+                !a.isResolved
+            );
+            
+            if (alertIndex !== -1) {
+                 allAlerts[alertIndex].isResolved = true;
+                 logAuditAction(`إغلاق مهمة عاجلة للوحدة ${unitId}`);
+                 saveAlertsToStorage();
+                 updateIncidentTasks(); 
+                 updateSummaryPanel();
+                 
+                 const alertRow = document.getElementById(`row-${allAlerts[alertIndex].uniqueId}`);
+                 if(alertRow) {
+                     handleReview(allAlerts[alertIndex].uniqueId, alertRow.querySelector('.action-review'));
+                 }
+                 alert(`✅ تم إغلاق مهمة البلاغ العاجل من الوحدة ${unitId}.`);
+            } else {
+                 alert('تعذر إغلاق المهمة. قد تكون تمت معالجتها مسبقاً.');
+            }
+        };
+
+        // الميزة 12: تحديث المساعد الآلي
+        function updateAICopilot(alert) {
+            if (alert.severity === 'High') {
+                copilotAnalysis.innerHTML = `
+                    <i class="fas fa-microchip" style="color: var(--alert-high); margin-left: 8px;"></i>
+                    <span style="font-weight: bold;">تحليل فوري للبلاغ #${alert.unitId}:</span>
+                    <p style="margin: 5px 0 0; font-size: 0.85em;">تم تأكيد كشف **${alert.substanceName}** بثقة ${alert.confidenceScore}. الموقع يقع ضمن نطاق خطر (200م) من منشأة حيوية.</p>
+                `;
+                copilotAction.innerHTML = `
+                    1. تفعيل **بروتوكول العزل المباشر** للوحدة ${alert.unitId}.<br>
+                    2. إرسال **فريق الاستجابة السريعة (ERT)** لإجراء المسح اليدوي.
+                `;
+                copilotRecommendation.style.borderColor = 'var(--alert-high)';
+                
+            } else if (alert.severity === 'Medium') {
+                copilotAnalysis.innerHTML = `
+                    <i class="fas fa-microchip" style="color: var(--alert-medium); margin-left: 8px;"></i>
+                    <span style="font-weight: bold;">تحليل للبلاغ #${alert.unitId}:</span>
+                    <p style="margin: 5px 0 0; font-size: 0.85em;">تم تسجيل ${alert.substanceName} بثقة ${alert.confidenceScore}. يوصى بالمراقبة المتزايدة.</p>
+                `;
+                 copilotAction.innerHTML = `
+                    1. إدراج الوحدة في قائمة المراقبة النشطة.<br>
+                    2. مطالبة الوحدة الميدانية بتقرير وضع كل 10 دقائق.
+                `;
+                copilotRecommendation.style.borderColor = 'var(--alert-medium)';
+
+            } else {
+                 copilotAnalysis.innerHTML = `
+                    <i class="fas fa-microchip" style="color: var(--primary-color); margin-left: 8px;"></i>
+                    <span>بانتظار بلاغ عالي الخطورة لتقديم تحليل فوري...</span>
+                `;
+                 copilotAction.innerHTML = '';
+                 copilotRecommendation.style.borderColor = 'var(--border-color-subtle)';
+            }
+        }
+        
+        // الميزة 13: وظيفة محاكاة إنشاء التقرير
+        function generateOperationalReport() {
+            const highAlerts = allAlerts.filter(a => a.severity === 'High').length;
+            const resolvedAlerts = allAlerts.filter(a => a.isResolved).length;
+            const activeUnits = Object.keys(unitMarkers).length;
+            const topThreat = document.getElementById('top-threat').textContent;
+            
+            const reportContent = `
+=============================================
+           CognifyX - تقرير العمليات
+            ${new Date().toLocaleString('ar-SA')}
+=============================================
+إجمالي البلاغات المسجلة: ${allAlerts.length}
+البلاغات عالية الخطورة (High): ${highAlerts}
+البلاغات التي تمت معالجتها: ${resolvedAlerts}
+الوحدات الميدانية المتتبعة: ${activeUnits}
+أخطر تهديد تم رصده: ${topThreat}
+متوسط ثقة الكشف (AI): ${document.getElementById('avg-confidence-score').textContent}
+=============================================
+            `;
+            
+            console.log(reportContent); 
+            alert(`✅ تم إنشاء تقرير العمليات الفوري بنجاح!
+(تم إرسال المحتوى الموجز إلى وحدة التحكم).
+
+-- ملخص فوري --
+إجمالي البلاغات: ${allAlerts.length}
+البلاغات النشطة: ${allAlerts.length - resolvedAlerts}
+أخطر تهديد: ${topThreat}`);
+
+            logAuditAction('إنشاء تقرير العمليات الفوري');
+        }
+
+
+        function updateSummaryPanel() {
+            totalAlertsCount.textContent = allAlerts.length;
+
+            if (allAlerts.length > 0) {
+                const totalConfidence = allAlerts.reduce((sum, alert) => sum + parseFloat(alert.confidenceScore.replace('%', '')), 0);
+                const avgConfidence = (totalConfidence / allAlerts.length).toFixed(1);
+                avgConfidenceScore.textContent = `${avgConfidence}%`;
+                
+                const threatCounts = allAlerts.reduce((acc, alert) => {
+                    acc[alert.substanceName] = (acc[alert.substanceName] || 0) + 1;
+                    return acc;
+                }, {});
+                
+                const unitCounts = allAlerts.reduce((acc, alert) => {
+                    acc[alert.unitId] = (acc[alert.unitId] || 0) + 1;
+                    return acc;
+                }, {});
+
+                const topThreat = Object.keys(threatCounts).sort((a, b) => threatCounts[b] - threatCounts[a])[0];
+                const topUnit = Object.keys(unitCounts).sort((a, b) => unitCounts[b] - unitCounts[a])[0];
+
+                document.getElementById('top-threat').textContent = topThreat || '-';
+                document.getElementById('top-unit').textContent = topUnit || '-';
+
+            } else {
+                avgConfidenceScore.textContent = '0%';
+                document.getElementById('top-threat').textContent = '-';
+                document.getElementById('top-unit').textContent = '-';
+            }
+
+            const activeCount = allAlerts.filter(alert => !alert.isResolved).length;
+            activeAlertsCount.textContent = activeCount;
+
+            // استدعاء ميزات التحديث
+            updateNetworkSecurity();
+            updateSparkline('total-alerts-sparkline', allAlerts.length > 10);
+            updateSparkline('active-alerts-sparkline', activeCount % 2 === 0);
+            updateSparkline('avg-confidence-sparkline', true); 
+            
+            updateIncidentTasks(); // الميزة 10: تحديث المهام
+            updateBreachStatus(); // الميزة 17: تحديث حالات الاختراق
+        }
+
+        function showToast(title, message, type) {
+            if (type !== 'High') return; 
+
+            const toast = document.createElement('div');
+            toast.classList.add('toast');
+            toast.innerHTML = `
+                <strong>${title}</strong>
+                <p style="margin: 5px 0 0; font-size: 0.9em;">${message}</p>
+            `;
+
+            toastContainer.prepend(toast); 
+
+            setTimeout(() => {
+                toast.classList.add('show');
+            }, 50);
+
+            setTimeout(() => {
+                toast.classList.remove('show');
+                setTimeout(() => {
+                    toast.remove();
+                }, 500);
+            }, 5000);
+        }
+        
+        // تعديل دالة `handleResponse` لإضافة تسجيل الأمر (الميزة 14)
+        window.handleResponse = function(unitId, licensePlate) {
+            const command = `انتقال فوري لمراجعة المركبة ${licensePlate}`;
+            
+            alert(`✅ تم إرسال أمر ${command} للوحدة ${unitId}.`);
+            logAuditAction(`إرسال استجابة للوحدة ${unitId}`);
+            logCommand(unitId, command); 
+        }
+        
+        function handleReview(uniqueId, buttonElement) {
+            const row = document.getElementById(`row-${uniqueId}`);
+            if (!row) return;
+
+            const statusSpan = row.querySelector(`#status-${uniqueId}`);
+            const alertIndex = allAlerts.findIndex(a => a.uniqueId === uniqueId);
+            
+            if (statusSpan && alertIndex !== -1) {
+                statusSpan.textContent = 'تم المعالجة';
+                statusSpan.classList.remove('status-pending');
+                statusSpan.classList.add('status-resolved');
+                allAlerts[alertIndex].isResolved = true;
+                saveAlertsToStorage();
+            }
+            
+            if (buttonElement) buttonElement.style.display = 'none';
+            const highActionBtn = row.querySelector('.high-action');
+            if(highActionBtn) highActionBtn.style.display = 'none';
+
+            const unitIdMatch = uniqueId.match(/([A-Z0-9-]+)-\d+-\d+/);
+            const unitId = unitIdMatch ? unitIdMatch[1] : 'Unknown Unit';
+
+            logAuditAction(`تمت مراجعة بلاغ الوحدة ${unitId}`);
+            updateNetworkSecurity();
+            updateSummaryPanel(); 
+            filterAlerts(document.querySelector('.filter-item.active').dataset.filter); // إعادة تصفية الخريطة والمؤشرات
+        }
+        
+        // الميزة 11: وظيفة عرض السياق البصري (متاحة عالمياً)
+        window.displayVisualContext = function(alert) {
+            if (!alert.isResolved) {
+                 visualContextDiv.innerHTML = `
+                    <div style="width: 100%; padding: 0 10px; box-sizing: border-box;">
+                        <h4 style="color: var(--alert-high); margin-top: 0; text-align: center;">لقطة الحدث: ${alert.substanceName}</h4>
+                        <img src="https://picsum.photos/400/250?random=${Math.random()}" 
+                             alt="Visual Context" 
+                             style="width: 95%; max-height: 250px; object-fit: cover; border-radius: 6px; margin-bottom: 10px; border: 2px solid var(--alert-high); display: block; margin: 0 auto 10px;">
+                        <p style="font-size: 0.9em; margin: 0; color: var(--text-light); text-align: center;">
+                            <i class="fas fa-chart-bar" style="margin-left: 5px;"></i> قراءة المستشعر: <strong>+${Math.floor(Math.random() * 20) + 80}%</strong> عن الحد الطبيعي
+                        </p>
+                        <p style="font-size: 0.8em; margin: 5px 0 0; color: var(--text-muted); text-align: center;">
+                            الوحدة: ${alert.unitId} (${alert.licensePlate})
+                        </p>
+                    </div>
+                `;
+            } else {
+                visualContextDiv.innerHTML = `
+                    <div class="context-placeholder" style="height: 380px;">
+                        <i class="fas fa-check-circle" style="font-size: 2.5em; margin-bottom: 10px; color: var(--alert-low);"></i>
+                        <span>تمت معالجة البلاغ. لا يوجد سياق بصري نشط.</span>
+                    </div>
+                `;
+            }
+        };
+
+
+        function parseCoordinates(locationString) {
+            const latMatch = locationString.match(/Lat: ([0-9.-]+)/);
+            const lngMatch = locationString.match(/Lng: ([0-9.-]+)/);
+            
+            if (latMatch && lngMatch) {
+                return [parseFloat(latMatch[1]), parseFloat(lngMatch[1])]; 
+            }
+            return RIYADH_CENTER; 
+        }
+
+        // ==========================================================
+        // وظائف الخريطة (Leaflet / OSM) 
+        // ==========================================================
+        function initMap() {
+            if (map instanceof L.Map) {
+                map.remove();
+                map = null;
+            }
+
+            map = L.map('map', {
+                center: RIYADH_CENTER,
+                zoom: 12,
+                zoomControl: true,
+                attributionControl: false 
+            });
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                attribution: '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+            }).addTo(map);
+            
+            map.on('click', onMapClick); 
+            
+            // الميزة 17: إضافة السياج الجغرافي
+            restrictedZoneLayer = L.polygon(RESTRICTED_ZONE_COORDS, {
+                color: 'var(--geo-fence-color)',
+                fillColor: 'var(--geo-fence-color)',
+                fillOpacity: 0.1,
+                weight: 3,
+                dashArray: '10, 5'
+            }).addTo(map).bindTooltip("منطقة محظورة", {permanent: true, direction: "center", className: "geo-fence-tooltip"});
+        }
+        
+        // الميزة 17: التحقق من وجود نقطة داخل المنطقة المحظورة
+        function isInsideRestrictedZone(lat, lng) {
+            if (restrictedZoneLayer) {
+                const point = L.latLng(lat, lng);
+                return restrictedZoneLayer.getBounds().contains(point);
+            }
+            return false;
+        }
+
+        // الميزة 9: دالة عرض السياق داخل دائرة الاستخبارات
+        function showIntelligenceContext(latlng) {
+            if (activeIntelligenceCircle) {
+                map.removeLayer(activeIntelligenceCircle);
+            }
+            
+            const radius = 1000; // دائرة نصف قطرها 1 كم
+            
+            const unitsNear = ['CX-Unit-001', 'CX-Unit-005', 'CX-Unit-008'].filter(() => Math.random() > 0.4); 
+            const highAlertsNear = allAlerts.filter(alert => {
+                 const [lat, lng] = parseCoordinates(alert.location);
+                 const distance = map.distance(latlng, [lat, lng]);
+                 return distance <= radius && alert.severity === 'High';
+            });
+            
+            const content = `
+                <div style="direction: rtl; font-family: 'Cairo', sans-serif; color: #333; font-size: 0.9em;">
+                    <h4 style="margin: 0 0 5px; color: #17a2b8;">استخبارات الموقع الفورية</h4>
+                    <p style="margin: 0 0 3px;"><i class="fas fa-truck-moving"></i> وحدات قريبة: <strong>${unitsNear.length > 0 ? unitsNear.slice(0, 2).join(', ') : 'لا يوجد'}</strong></p>
+                    <p style="margin: 0 0 3px;"><i class="fas fa-exclamation-triangle"></i> بلاغات عالية سابقة: <strong>${highAlertsNear.length}</strong> في آخر ساعة</p>
+                    <p style="margin: 0;">نصف القطر: 1 كم</p>
+                </div>
+            `;
+
+            activeIntelligenceCircle = L.circle(latlng, {
+                color: '#17a2b8',
+                fillColor: '#17a2b8',
+                fillOpacity: 0.2,
+                radius: radius 
+            }).addTo(map);
+
+            activeIntelligenceCircle.bindPopup(content).openPopup();
+        }
+        
+        function onMapClick(e) {
+            if (isIntelligenceModeActive) {
+                showIntelligenceContext(e.latlng);
+            }
+        }
+        
+        // ===================================================
+        // الدالة المعدلة: وضع مؤشر مؤقت للبلاغات الجديدة (تختفي بعد 15 ثانية)
+        // ===================================================
+        function placeTransientAlertMarker(alert) {
+            if (!map) return; 
+            
+            const coords = parseCoordinates(alert.location);
+            if (!coords || coords.length !== 2) return;
+            
+            let iconColor;
+            if (alert.severity === 'High') {
+                iconColor = 'var(--alert-high)'; 
+            } else if (alert.severity === 'Medium') {
+                iconColor = 'var(--alert-medium)'; 
+            } else {
+                 iconColor = 'var(--alert-low)'; 
+            }
+
+            const customIcon = L.divIcon({
+                className: 'custom-div-icon',
+                html: `<i class="fas fa-map-marker-alt" style="color: ${iconColor}; font-size: 30px; text-shadow: 0 0 5px rgba(0,0,0,0.8);"></i>`,
+                iconSize: [30, 30],
+                iconAnchor: [15, 30],
+                popupAnchor: [0, -30]
+            });
+
+            const marker = L.marker(coords, { icon: customIcon }).addTo(map);
+
+            const popupContent = `
+                <div style="direction: rtl; font-family: 'Cairo', sans-serif; color: #333;">
+                    <h4 style="margin: 0 0 5px; font-size: 1.1em;">⚠️ ${alert.substanceName} (${alert.sensorType})</h4>
+                    <p style="margin: 0 0 3px;">الوحدة: <strong>${alert.unitId}</strong></p>
+                    <p style="margin: 0 0 3px;">المركبة: <strong style="color: #007bff;">${alert.licensePlate}</strong></p>
+                    <p style="margin: 0 0 3px;">الثقة: ${alert.confidenceScore}</p>
+                    <p style="margin: 0; font-size: 0.9em;">الوقت: ${alert.timestamp.split(' ')[0]}</p>
+                </div>
+            `;
+            
+            marker.bindPopup(popupContent).openPopup();
+
+            // Markers for new alerts are temporary
+            setTimeout(() => {
+                 if (map.hasLayer(marker)) {
+                     map.removeLayer(marker);
+                 }
+                 markers = markers.filter(m => m !== marker); // Remove from the temporary list too
+            }, 15000); 
+        }
+        
+        // ===================================================
+        // الدالة الجديدة: وضع مؤشر دائم للبلاغات النشطة عند التصفية
+        // ===================================================
+        function placePersistentAlertMarker(alert) {
+            if (!map || alert.isResolved) return; 
+            
+            const coords = parseCoordinates(alert.location);
+            if (!coords || coords.length !== 2) return;
+            
+            let iconColor;
+            if (alert.severity === 'High') {
+                iconColor = 'var(--alert-high)'; 
+            } else if (alert.severity === 'Medium') {
+                iconColor = 'var(--alert-medium)'; 
+            } else {
+                 iconColor = 'var(--alert-low)'; 
+            }
+
+            const customIcon = L.divIcon({
+                className: 'custom-div-icon',
+                html: `<i class="fas fa-map-marker-alt" style="color: ${iconColor}; font-size: 30px; text-shadow: 0 0 5px rgba(0,0,0,0.8);"></i>`,
+                iconSize: [30, 30],
+                iconAnchor: [15, 30],
+                popupAnchor: [0, -30]
+            });
+
+            const marker = L.marker(coords, { icon: customIcon }).addTo(map);
+
+            const popupContent = `
+                <div style="direction: rtl; font-family: 'Cairo', sans-serif; color: #333;">
+                    <h4 style="margin: 0 0 5px; font-size: 1.1em;">⚠️ ${alert.substanceName} (${alert.sensorType})</h4>
+                    <p style="margin: 0 0 3px;">الوحدة: <strong>${alert.unitId}</strong></p>
+                    <p style="margin: 0 0 3px;">المركبة: <strong style="color: #007bff;">${alert.licensePlate}</strong></p>
+                    <p style="margin: 0 0 3px;">الثقة: ${alert.confidenceScore}</p>
+                    <p style="margin: 0; font-size: 0.9em;">الوقت: ${alert.timestamp.split(' ')[0]}</p>
+                </div>
+            `;
+            
+            marker.bindPopup(popupContent);
+            markers.push(marker); // تتم إزالتها عند التصفية الجديدة
+        }
+
+        // الميزة 16: دالة عرض سجل التتبع
+        function showUnitHistory(unitId) {
+            // مسح أي سجلات تتبع سابقة
+            trackingHistoryLayers.forEach(layer => map.removeLayer(layer));
+            trackingHistoryLayers = [];
+            
+            const history = unitHistory[unitId] || [];
+            
+            if (history.length < 2) {
+                 alert(`لا يوجد سجل تتبع كافٍ للوحدة ${unitId} لعرضه.`);
+                 return;
+            }
+            
+            const latLngs = history.map(point => [point[0], point[1]]);
+
+            const polyline = L.polyline(latLngs, {
+                color: 'var(--primary-color)',
+                weight: 4,
+                opacity: 0.8,
+                dashArray: '5, 10'
+            }).addTo(map);
+            
+            trackingHistoryLayers.push(polyline);
+            
+            // إضافة نقطة بداية ونهاية للمسار
+            const startMarker = L.marker(latLngs[0], { icon: L.divIcon({ className: 'history-start-icon', html: '<i class="fas fa-play" style="color: green; font-size: 18px;"></i>', iconSize: [18, 18] })}).addTo(map).bindTooltip('نقطة البداية', { permanent: false });
+            const endMarker = L.marker(latLngs[latLngs.length - 1], { icon: L.divIcon({ className: 'history-end-icon', html: '<i class="fas fa-flag-checkered" style="color: red; font-size: 18px;"></i>', iconSize: [18, 18] })}).addTo(map).bindTooltip('نقطة النهاية', { permanent: false });
+            
+            trackingHistoryLayers.push(startMarker, endMarker);
+            
+            map.fitBounds(polyline.getBounds());
+            
+            logAuditAction(`عرض سجل تتبع الوحدة ${unitId}`);
+        }
+        
+        window.showUnitHistory = showUnitHistory; // جعل الدالة متاحة عالمياً من الـ popup
+
+        // تعديل دالة وضع مؤشر الوحدة لإضافة زر عرض السجل (الميزة 16)
+        function placeUnitMarker(unitId, lat, lng) {
+            if (!map) return; 
+
+            const unitIcon = L.divIcon({
+                className: 'custom-unit-icon',
+                html: `<i class="fas fa-truck-moving" style="color: #004d99; font-size: 30px; text-shadow: 0 0 5px rgba(0,0,0,0.8);"></i>`,
+                iconSize: [30, 30],
+                iconAnchor: [15, 30]
+            });
+
+            const marker = L.marker([lat, lng], { icon: unitIcon }).addTo(map);
+            
+            // محتوى الـ Popup مع زر عرض السجل
+            const popupContent = `
+                <div style="direction: rtl; font-family: 'Cairo', sans-serif; color: #333;">
+                    <h4 style="margin: 0 0 5px; font-size: 1.1em;">🚛 الوحدة: <strong>${unitId}</strong></h4>
+                    <p style="margin: 0 0 8px; font-size: 0.9em;">الحالة: موقع حالي</p>
+                    <button class="action-button history-btn" onclick="showUnitHistory('${unitId}')">
+                        <i class="fas fa-route"></i> عرض سجل التتبع (آخر 10 نقاط)
+                    </button>
+                </div>
+            `;
+            
+            marker.bindPopup(popupContent);
+
+            return marker; 
+        }
+
+        function addAlertToList(alert) {
+            const row = document.createElement('tr');
+            let severityClass = alert.severity.toLowerCase();
+            let typeText = alert.substanceName;
+            
+            alert.uniqueId = `${alert.unitId}-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+            alert.isResolved = alert.isResolved || false; 
+            row.id = `row-${alert.uniqueId}`;
+
+            row.classList.add('new-alert-flash'); 
+            
+            setTimeout(() => {
+                row.classList.remove('new-alert-flash');
+            }, 1500); 
+
+            let actionHtml = '';
+            let statusText = alert.isResolved ? 'تم المعالجة' : 'قيد الانتظار';
+            let statusClass = alert.isResolved ? 'status-resolved' : 'status-pending';
+
+            if (alert.severity === 'High' && !alert.isResolved) {
+                actionHtml = `
+                    <button 
+                        class="action-button high-action" 
+                        data-unit="${alert.unitId}" 
+                        onclick="handleResponse('${alert.unitId}', '${alert.licensePlate}')"
+                        title="إرسال إشارة استجابة فورية للقيادة">
+                        استجابة <i class="fas fa-paper-plane"></i>
+                    </button>
+                `;
+            } else {
+                actionHtml = ''; 
+            }
+            
+            const reviewButtonDisplay = alert.isResolved ? 'none' : 'inline-flex';
+
+            row.innerHTML = `
+                <td>${alert.timestamp.split(' ')[0]}</td> 
+                <td>${alert.unitId}</td> 
+                <td><span class="alert-type-tag ${severityClass}">${typeText}</span></td>
+                <td>${alert.confidenceScore}</td>
+                <td><span class="license-plate">${alert.licensePlate}</span></td>
+                <td><a href="#" class="location-link" data-coords="${alert.location}">${alert.location}</a></td>
+                <td><span id="status-${alert.uniqueId}" class="status-tag ${statusClass}">${statusText}</span></td>
+                <td style="width: 150px;">
+                    <button 
+                        class="action-button action-review" 
+                        onclick="handleReview('${alert.uniqueId}', this)"
+                        style="display: ${reviewButtonDisplay};">
+                        مراجعة <i class="fas fa-eye"></i>
+                    </button>
+                    ${actionHtml}
+                </td> 
+            `;
+            alertsTbody.prepend(row);
+            
+            if (alertsTbody.children.length > 30) {
+                alertsTbody.removeChild(alertsTbody.lastElementChild);
+            }
+            
+            row.querySelector('.location-link').addEventListener('click', (e) => {
+                e.preventDefault();
+                const coords = parseCoordinates(e.target.dataset.coords);
+                map.setView(coords, 14); 
+            });
+            
+            // الميزة 11: إضافة معالج النقر للتوثيق البصري
+            if (alert.severity === 'High' || alert.severity === 'Medium') {
+                row.style.cursor = 'pointer';
+                row.onclick = () => window.displayVisualContext(alert);
+            }
+        }
+        
+        // الميزة 22: دالة تبديل طبقات الخريطة
+        function toggleMapLayer(layerId, isChecked) {
+            if (!map) return;
+            
+            switch (layerId) {
+                case 'heatmap':
+                    if (heatmapLayer) {
+                        if (isChecked && !map.hasLayer(heatmapLayer)) {
+                            map.addLayer(heatmapLayer);
+                        } else if (!isChecked && map.hasLayer(heatmapLayer)) {
+                            map.removeLayer(heatmapLayer);
+                        }
+                    } else if (isChecked) {
+                         // إذا كانت الخريطة الحرارية غير موجودة، قم بإنشائها وتطبيق الفلترة الحالية
+                         filterAlerts(document.querySelector('.filter-item.active').dataset.filter);
+                    }
+                    break;
+                case 'unitmarkers':
+                    Object.values(unitMarkers).forEach(marker => {
+                        if (isChecked && !map.hasLayer(marker)) {
+                            marker.addTo(map);
+                        } else if (!isChecked && map.hasLayer(marker)) {
+                            map.removeLayer(marker);
+                        }
+                    });
+                    break;
+                case 'geofence':
+                    if (restrictedZoneLayer) {
+                        if (isChecked && !map.hasLayer(restrictedZoneLayer)) {
+                            map.addLayer(restrictedZoneLayer);
+                        } else if (!isChecked && map.hasLayer(restrictedZoneLayer)) {
+                            map.removeLayer(restrictedZoneLayer);
+                        }
+                    }
+                    break;
+            }
+            logAuditAction(`تبديل طبقة الخريطة: ${layerId} إلى ${isChecked ? 'إظهار' : 'إخفاء'}`);
+        }
+
+        // دالة التصفية الرئيسية (مُعدلة لإضافة ميزة 20)
+        function filterAlerts(filter) {
+            alertsTbody.innerHTML = ''; 
+            
+            // === خطوة 1: إزالة جميع المؤشرات القديمة ===
+            markers.forEach(marker => map.removeLayer(marker));
+            markers = []; 
+            
+            trackingHistoryLayers.forEach(layer => map.removeLayer(layer));
+            trackingHistoryLayers = [];
+            
+            // === تطبيق الميزة 20: تصفية حسب الثقة ===
+            const minConfidence = parseInt(confidenceFilterSlider.value);
+            
+            // Step 1: Filter by Severity/Category (Existing logic)
+            let filteredBySeverity = filter === 'all' 
+                ? allAlerts 
+                : allAlerts.filter(alert => alert.severity === filter);
+                
+            // Step 2: Filter by Confidence Score (New logic)
+            const filteredAlerts = filteredBySeverity.filter(alert => {
+                 const confidence = parseFloat(alert.confidenceScore.replace('%', ''));
+                 return confidence >= minConfidence;
+            });
+
+
+            filteredAlerts.slice(0, 10).forEach(alert => { 
+                addAlertToList(alert); 
+                
+                // === خطوة 3: وضع مؤشرات دائمة للبلاغات النشطة المفلترة ===
+                if (!alert.isResolved) {
+                    placePersistentAlertMarker(alert);
+                }
+            });
+            
+            // === خطوة 4: تحديث Heatmap (مع مراعاة الميزة 22) ===
+            const heatData = filteredAlerts.map(alert => {
+                if(alert.isResolved) return null; 
+                const [lat, lng] = parseCoordinates(alert.location);
+                let weight = alert.severity === 'High' ? 1.0 : (alert.severity === 'Medium' ? 0.6 : 0.3);
+                return [lat, lng, weight];
+            }).filter(d => d); 
+            
+            if (map) {
+                if (heatmapLayer) {
+                    map.removeLayer(heatmapLayer);
+                }
+                
+                const currentOpacity = parseFloat(heatmapOpacitySlider.value);
+
+                heatmapLayer = L.heatLayer(heatData, {
+                    radius: 25,
+                    maxZoom: 14,
+                    minOpacity: 0.5,
+                    blur: 15,
+                    gradient: {0.0: 'blue', 0.5: 'lime', 1.0: 'red'} ,
+                    opacity: currentOpacity 
+                });
+                
+                // إعادة إضافة الطبقة فقط إذا كانت محددة في مربع الاختيار (الميزة 22)
+                if (toggleHeatmap && toggleHeatmap.checked) {
+                    heatmapLayer.addTo(map);
+                }
+            }
+        }
+        
+        // الميزة 17: تحديث حالة الاختراق
+        function updateBreachStatus() {
+            breachCount.textContent = activeBreachCount;
+            breachCount.style.color = activeBreachCount > 0 ? 'var(--alert-high)' : 'var(--alert-low)';
+        }
+        
+        // الميزة 23: دالة إرسال الأمر عن بعد
+        function sendRemoteCommand() {
+             const unitId = remoteUnitSelect.value;
+             const command = remoteCommandInput.value.trim();
+
+             if (!unitId) {
+                 alert('الرجاء اختيار وحدة أولاً لإرسال الأمر.');
+                 return;
+             }
+             if (!command) {
+                 alert('الرجاء إدخال الأمر المراد إرساله.');
+                 return;
+             }
+             
+             // محاكاة إرسال الأمر
+             const simulatedResponse = command.includes('موقع') ? 'تم إرسال الموقع الحالي (تأخير 5 ثوان)' : 'تم تنفيذ الأمر بنجاح';
+             
+             alert(`✅ تم إرسال الأمر "${command}" إلى الوحدة ${unitId}. الرد: ${simulatedResponse}`);
+             logAuditAction(`إرسال أمر: ${command} للوحدة ${unitId}`);
+             logCommand(unitId, command);
+             
+             remoteCommandInput.value = ''; // مسح حقل الإدخال
+        }
+
+
+        // استقبال التنبيهات الجديدة
+        socket.on('newAlert', (alert) => {
+            showToast(`⛔ تنبيه عالي الخطورة: ${alert.unitId}`, `تم اكتشاف ${alert.substanceName} بواسطة ${alert.sensorType} في المركبة (${alert.licensePlate}).`, alert.severity);
+            
+            alert.uniqueId = `${alert.unitId}-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+            alert.isResolved = false; 
+            
+            allAlerts.unshift(alert);
+            saveAlertsToStorage(); 
+            
+            updateSummaryPanel();
+            updateAmbientLighting(alert.severity); 
+            updateAICopilot(alert); // الميزة 12: تحديث مساعد الذكاء الاصطناعي
+
+            const activeFilter = document.querySelector('.filter-item.active').dataset.filter;
+            filterAlerts(activeFilter); 
+            
+            placeTransientAlertMarker(alert); // وضع مؤشر مؤقت للبلاغ الجديد
+        });
+
+        // استقبال تحديثات موقع الوحدة
+        socket.on('unitLocationUpdate', (locationUpdate) => {
+            const { unitId, lat, lng } = locationUpdate;
+            
+            // الميزة 16: حفظ سجل التتبع
+            if (!unitHistory[unitId]) {
+                 unitHistory[unitId] = [];
+            }
+            unitHistory[unitId].push([lat, lng, Date.now()]);
+            // الاحتفاظ بآخر 10 نقاط فقط
+            if (unitHistory[unitId].length > 10) {
+                 unitHistory[unitId].shift();
+            }
+
+            // الميزة 22: وضع المؤشر فقط إذا كانت طبقة الوحدات مفعلة
+            const shouldPlaceMarker = toggleUnitMarkers ? toggleUnitMarkers.checked : true;
+            
+            if (unitMarkers[unitId]) {
+                unitMarkers[unitId].setLatLng([lat, lng]);
+                if (!shouldPlaceMarker && map.hasLayer(unitMarkers[unitId])) {
+                     map.removeLayer(unitMarkers[unitId]);
+                } else if (shouldPlaceMarker && !map.hasLayer(unitMarkers[unitId])) {
+                    unitMarkers[unitId].addTo(map);
+                }
+            } else if (shouldPlaceMarker) {
+                unitMarkers[unitId] = placeUnitMarker(unitId, lat, lng);
+            }
+            
+            // الميزة 17: التحقق من اختراق السياج الجغرافي
+            if (isInsideRestrictedZone(lat, lng)) {
+                // إذا لم يكن هناك بلاغ اختراق نشط لهذه الوحدة، نقوم بإنشاء واحد
+                if (!allAlerts.some(a => a.unitId === unitId && a.substanceName === 'Geo-Fence Breach' && !a.isResolved)) {
+                    
+                    const breachAlert = {
+                        unitId: unitId,
+                        licensePlate: 'Restricted Area',
+                        substanceName: 'Geo-Fence Breach',
+                        sensorType: 'Geo-Location',
+                        location: `Lat: ${lat.toFixed(5)}, Lng: ${lng.toFixed(5)}`,
+                        confidenceScore: '99%',
+                        severity: 'High',
+                        timestamp: new Date().toLocaleTimeString('ar-SA')
+                    };
+                    
+                    socket.emit('newAlert', breachAlert); // إرسال تنبيه حقيقي للسيرفر
+                    logAuditAction(`⚠️ تم اكتشاف اختراق للسياج الجغرافي من الوحدة ${unitId}`);
+                    activeBreachCount++;
+                    updateBreachStatus();
+                }
+            } else {
+                 // في بيئة الإنتاج، يجب إزالة حالة الاختراق إذا غادرت الوحدة المنطقة.
+                 // هنا، نفترض أن التنبيه يظل حتى يتم حله يدوياً.
+            }
+        });
+
+
+        // ==========================================================
+        // إدارة الفلاتر والإعدادات
+        // ==========================================================
+        filterItems.forEach(item => {
+            item.addEventListener('click', () => {
+                filterItems.forEach(i => i.classList.remove('active')); 
+                item.classList.add('active'); 
+                filterAlerts(item.dataset.filter); 
+            });
+        });
+        
+        // الميزة 4: معالج حدث لزر العزل
+        isolateAllBtn.addEventListener('click', () => {
+            const count = parseInt(vulnerableUnits.textContent);
+            if (count > 0) {
+                alert(`🛑 تم إرسال أمر عزل لـ ${count} وحدات معرضة للخطر. تم قطع الاتصال بالشبكة لجميع الوحدات المذكورة.`);
+                logAuditAction(`إرسال أمر عزل لـ ${count} وحدات`);
+                vulnerableUnits.textContent = '0';
+                updateNetworkSecurity();
+            } else {
+                alert('لا توجد وحدات مشتبه بها تحتاج إلى عزل حالياً.');
+            }
+        });
+        
+        // الميزة 8: معالج حدث لشريط التمرير لشفافية الخريطة الحرارية
+        if (heatmapOpacitySlider) {
+            heatmapOpacitySlider.addEventListener('input', (e) => {
+                const opacity = parseFloat(e.target.value);
+                if (heatmapLayer) {
+                    heatmapLayer.setOpacity(opacity); 
+                }
+            });
+        }
+        
+        // الميزة 20: معالج حدث شريط التمرير للثقة
+        if (confidenceFilterSlider) {
+            confidenceFilterSlider.addEventListener('input', (e) => {
+                const value = e.target.value;
+                confidenceValueDisplay.textContent = value;
+            });
+            
+            confidenceFilterSlider.addEventListener('change', () => {
+                const activeFilter = document.querySelector('.filter-item.active').dataset.filter;
+                filterAlerts(activeFilter); 
+                logAuditAction(`تصفية البلاغات بثقة AI تزيد عن ${confidenceFilterSlider.value}%`);
+            });
+        }
+        
+        // الميزة 9: زر تفعيل وضع الاستخبارات
+        if (intelligenceModeBtn) {
+            intelligenceModeBtn.addEventListener('click', () => {
+                isIntelligenceModeActive = !isIntelligenceModeActive;
+                if (isIntelligenceModeActive) {
+                    intelligenceModeBtn.classList.add('high-action');
+                    intelligenceModeBtn.classList.remove('action-review');
+                    intelligenceModeBtn.innerHTML = '<i class="fas fa-crosshairs"></i> وضع الاستخبارات (مفعل)';
+                    map.getContainer().style.cursor = 'crosshair';
+                    logAuditAction('تفعيل وضع الاستخبارات');
+                } else {
+                    intelligenceModeBtn.classList.remove('high-action');
+                    intelligenceModeBtn.classList.add('action-review');
+                    intelligenceModeBtn.innerHTML = '<i class="fas fa-crosshairs"></i> وضع الاستخبارات';
+                    map.getContainer().style.cursor = 'grab';
+                    
+                    if (activeIntelligenceCircle) {
+                        map.removeLayer(activeIntelligenceCircle);
+                        activeIntelligenceCircle = null;
+                    }
+                    logAuditAction('إلغاء وضع الاستخبارات');
+                }
+            });
+        }
+        
+        // الميزة 13: معالج حدث زر إنشاء التقرير
+        if (generateReportBtn) {
+            generateReportBtn.addEventListener('click', generateOperationalReport);
+        }
+        
+        // الميزة 16: زر مسح سجل التتبع
+        if (clearTrackingBtn) {
+            clearTrackingBtn.addEventListener('click', () => {
+                trackingHistoryLayers.forEach(layer => map.removeLayer(layer));
+                trackingHistoryLayers = [];
+                logAuditAction('مسح جميع سجلات التتبع من الخريطة');
+                alert('✅ تم مسح جميع سجلات التتبع المعروضة على الخريطة.');
+            });
+        }
+        
+        // الميزة 22: معالجات أحداث مربعات الاختيار لطبقات الخريطة
+        [toggleHeatmap, toggleUnitMarkers, toggleGeoFence].forEach(checkbox => {
+            if (checkbox) {
+                checkbox.addEventListener('change', (e) => {
+                    toggleMapLayer(e.target.id.replace('toggle-', ''), e.target.checked);
+                    
+                    // تحديث مؤشرات الوحدات (لأنها تتأثر أيضاً بالتحديثات)
+                    if (e.target.id === 'toggle-unitmarkers') {
+                         socket.emit('requestUnitUpdate'); // طلب تحديث وهمي للمواقع للتأكد من العرض
+                    }
+                });
+            }
+        });
+        
+        // الميزة 23: معالج حدث زر إرسال الأمر عن بُعد
+        if (sendRemoteCommandBtn) {
+            sendRemoteCommandBtn.addEventListener('click', sendRemoteCommand);
+        }
+
+
+        // استدعاء التهيئة يدوياً
+        initMap();
+        loadAlertsFromStorage(); 
+        updateTime(); // لتحديث الوقت فوراً
+        updateSystemHealth(); // تحديث صحة النظام لأول مرة
+        updateDataLinkQuality(); // تحديث جودة الاتصال لأول مرة
+
+        // تحديث حجم الخريطة بعد التحميل الأولي
+        setTimeout(function() {
+            if(map) {
+                map.invalidateSize(); 
+            }
+            updateSummaryPanel(); // تحديث اللوحات عند بدء التشغيل
+            updateAICopilot({severity: 'Low'}); // تعيين حالة المساعد الافتراضية
+        }, 100); 
+
+    </script>
+</body>
+</html>
